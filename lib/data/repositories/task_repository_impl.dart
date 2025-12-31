@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:dartz/dartz.dart' hide Task;
 import 'package:injectable/injectable.dart';
 import 'package:internet_connection_checker/internet_connection_checker.dart';
@@ -22,10 +23,16 @@ class TaskRepositoryImpl implements TaskRepository {
     required this.connectionChecker,
   });
 
+  final _syncStatusController = StreamController<bool>.broadcast();
+
+  @override
+  Stream<bool> get syncStatus => _syncStatusController.stream;
+
   @override
   Future<Either<Failure, List<Task>>> getTasks() async {
     try {
       final localTasks = await localDataSource.getLastTasks();
+      localTasks.sort((a, b) => (b.id ?? 0).compareTo(a.id ?? 0));
       return Right(localTasks.map((model) => model.toEntity()).toList());
     } on CacheException catch (e) {
       return Left(CacheFailure(e.message));
@@ -34,25 +41,27 @@ class TaskRepositoryImpl implements TaskRepository {
 
   @override
   Future<Either<Failure, Task>> addTask(Task task) async {
-    final taskModel = TaskModel.fromEntity(task).copyWithModel(isSynced: false);
+    final id = task.id ?? (DateTime.now().millisecondsSinceEpoch & 0xFFFFFFFF);
+    final taskModel = TaskModel.fromEntity(
+      task,
+    ).copyWithModel(id: id, isSynced: false);
 
     try {
       await localDataSource.addTask(taskModel);
-
-      if (await connectionChecker.hasConnection) {
-        try {
-          final remoteTask = await remoteDataSource.addTask(taskModel);
-          await localDataSource.updateTask(remoteTask);
-          return Right(remoteTask.toEntity());
-        } catch (e) {
-          return Right(taskModel.toEntity());
-        }
-      } else {
-        return Right(taskModel.toEntity());
-      }
+      _syncAddTask(taskModel);
+      return Right(taskModel.toEntity());
     } on CacheException catch (e) {
       return Left(CacheFailure(e.message));
     }
+  }
+
+  void _syncAddTask(TaskModel taskModel) async {
+    _syncStatusController.add(true);
+    try {
+      await remoteDataSource.addTask(taskModel);
+      await localDataSource.updateTask(taskModel.copyWithModel(isSynced: true));
+    } catch (_) {}
+    _syncStatusController.add(false);
   }
 
   @override
@@ -61,38 +70,39 @@ class TaskRepositoryImpl implements TaskRepository {
 
     try {
       await localDataSource.updateTask(taskModel);
-
-      if (await connectionChecker.hasConnection) {
-        try {
-          final remoteTask = await remoteDataSource.updateTask(taskModel);
-          await localDataSource.updateTask(remoteTask);
-          return Right(remoteTask.toEntity());
-        } catch (e) {
-          return Right(taskModel.toEntity());
-        }
-      }
+      _syncUpdateTask(taskModel);
       return Right(taskModel.toEntity());
     } on CacheException catch (e) {
       return Left(CacheFailure(e.message));
     }
   }
 
+  void _syncUpdateTask(TaskModel taskModel) async {
+    _syncStatusController.add(true);
+    try {
+      final remoteTask = await remoteDataSource.updateTask(taskModel);
+      await localDataSource.updateTask(remoteTask);
+    } catch (_) {}
+    _syncStatusController.add(false);
+  }
+
   @override
   Future<Either<Failure, void>> deleteTask(int id) async {
     try {
       await localDataSource.deleteTask(id);
-
-      if (await connectionChecker.hasConnection) {
-        try {
-          await remoteDataSource.deleteTask(id);
-        } catch (e) {
-          return const Right(null);
-        }
-      }
+      _syncDeleteTask(id);
       return const Right(null);
     } on CacheException catch (e) {
       return Left(CacheFailure(e.message));
     }
+  }
+
+  void _syncDeleteTask(int id) async {
+    _syncStatusController.add(true);
+    try {
+      await remoteDataSource.deleteTask(id);
+    } catch (_) {}
+    _syncStatusController.add(false);
   }
 
   @override
@@ -116,13 +126,24 @@ class TaskRepositoryImpl implements TaskRepository {
       }
 
       final remoteTasks = await remoteDataSource.getTasks();
+      final currentLocalTasks = await localDataSource.getLastTasks();
+      final localIds = currentLocalTasks.map((e) => e.id).toSet();
 
-      await localDataSource.cacheTasks(remoteTasks);
+      for (var remoteTask in remoteTasks) {
+        if (!localIds.contains(remoteTask.id)) {
+          await localDataSource.updateTask(
+            remoteTask.copyWithModel(isSynced: true),
+          );
+        }
+      }
 
+      _syncStatusController.add(false);
       return const Right(null);
     } on ServerException catch (e) {
+      _syncStatusController.add(false);
       return Left(ServerFailure(e.message));
     } on CacheException catch (e) {
+      _syncStatusController.add(false);
       return Left(CacheFailure(e.message));
     }
   }

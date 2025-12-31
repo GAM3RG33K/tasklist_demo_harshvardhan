@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:injectable/injectable.dart';
 
@@ -8,23 +9,61 @@ import 'package:tasklist_demo_harshvardhan/presentation/blocs/task/task_state.da
 class TaskBloc extends Bloc<TaskEvent, TaskState> {
   final TaskRepository repository;
 
+  StreamSubscription<bool>? _syncStatusSubscription;
+
   TaskBloc(this.repository) : super(TaskInitial()) {
     on<LoadTasks>(_onLoadTasks);
     on<AddTask>(_onAddTask);
     on<UpdateTask>(_onUpdateTask);
     on<DeleteTask>(_onDeleteTask);
+    on<SyncStatusChanged>(_onSyncStatusChanged);
+
+    _syncStatusSubscription = repository.syncStatus.listen((isSyncing) {
+      add(SyncStatusChanged(isSyncing));
+    });
+  }
+
+  @override
+  Future<void> close() {
+    _syncStatusSubscription?.cancel();
+    return super.close();
+  }
+
+  Future<void> _onSyncStatusChanged(
+    SyncStatusChanged event,
+    Emitter<TaskState> emit,
+  ) async {
+    if (state is TaskLoaded) {
+      final currentTasks = (state as TaskLoaded).tasks;
+      emit(TaskLoaded(currentTasks, isSyncing: event.isSyncing));
+
+      if (!event.isSyncing) {
+        add(LoadTasks());
+      }
+    }
   }
 
   Future<void> _onLoadTasks(LoadTasks event, Emitter<TaskState> emit) async {
-    emit(TaskLoading());
+    final isInitialLoad = state is! TaskLoaded;
+
+    if (isInitialLoad) {
+      emit(TaskLoading());
+    }
 
     final result = await repository.getTasks();
 
     result.fold((failure) => emit(TaskError(failure.message)), (tasks) {
-      emit(TaskLoaded(tasks));
-      repository.syncTasks().then((_) {
-        add(LoadTasks());
-      });
+      final isSyncing = state is TaskLoaded
+          ? (state as TaskLoaded).isSyncing
+          : false;
+
+      emit(TaskLoaded(tasks, isSyncing: isSyncing));
+
+      if (isInitialLoad) {
+        repository.syncTasks().then((_) {
+          add(LoadTasks());
+        });
+      }
     });
   }
 

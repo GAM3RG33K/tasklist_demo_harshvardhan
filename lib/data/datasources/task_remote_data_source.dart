@@ -56,6 +56,12 @@ class TaskRemoteDataSourceImpl implements TaskRemoteDataSource {
 
   @override
   Future<TaskModel> updateTask(TaskModel task) async {
+    // Mock API simulation: IDs > 200 are local-only and don't exist on the server.
+    // We return the task immediately to simulate a successful sync.
+    if (task.id != null && task.id! > 200) {
+      return task.copyWithModel(isSynced: true);
+    }
+
     try {
       final response = await client.put(
         'https://jsonplaceholder.typicode.com/todos/${task.id}',
@@ -74,6 +80,9 @@ class TaskRemoteDataSourceImpl implements TaskRemoteDataSource {
 
   @override
   Future<void> deleteTask(int id) async {
+    // Mock API simulation: IDs > 200 are local-only.
+    if (id > 200) return;
+
     try {
       final response = await client.delete(
         'https://jsonplaceholder.typicode.com/todos/$id',

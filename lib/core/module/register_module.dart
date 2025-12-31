@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:injectable/injectable.dart';
@@ -8,7 +9,15 @@ import 'package:tasklist_demo_harshvardhan/data/models/task_model.dart';
 @module
 abstract class RegisterModule {
   @lazySingleton
-  Dio get dio => Dio();
+  Dio get dio {
+    final dio = Dio();
+    if (kDebugMode) {
+      dio.interceptors.add(
+        LogInterceptor(requestBody: true, responseBody: true),
+      );
+    }
+    return dio;
+  }
 
   @lazySingleton
   InternetConnectionChecker get internetConnectionChecker =>

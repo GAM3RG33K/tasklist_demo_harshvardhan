@@ -36,7 +36,11 @@ class TaskLocalDataSourceImpl implements TaskLocalDataSource {
 
   @override
   Future<void> addTask(TaskModel task) async {
-    await taskBox.add(task);
+    if (task.id != null) {
+      await taskBox.put(task.id, task);
+    } else {
+      await taskBox.add(task);
+    }
   }
 
   @override

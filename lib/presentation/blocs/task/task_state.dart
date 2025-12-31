@@ -34,6 +34,14 @@ class DeleteTask extends TaskEvent {
   List<Object> get props => [id];
 }
 
+class SyncStatusChanged extends TaskEvent {
+  final bool isSyncing;
+  const SyncStatusChanged(this.isSyncing);
+
+  @override
+  List<Object> get props => [isSyncing];
+}
+
 abstract class TaskState extends Equatable {
   const TaskState();
 
@@ -47,10 +55,11 @@ class TaskLoading extends TaskState {}
 
 class TaskLoaded extends TaskState {
   final List<Task> tasks;
-  const TaskLoaded(this.tasks);
+  final bool isSyncing;
+  const TaskLoaded(this.tasks, {this.isSyncing = false});
 
   @override
-  List<Object> get props => [tasks];
+  List<Object> get props => [tasks, isSyncing];
 }
 
 class TaskError extends TaskState {
