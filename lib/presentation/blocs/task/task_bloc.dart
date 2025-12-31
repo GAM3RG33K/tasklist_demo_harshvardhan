@@ -21,6 +21,34 @@ class TaskBloc extends Bloc<TaskEvent, TaskState> {
     _syncStatusSubscription = repository.syncStatus.listen((isSyncing) {
       add(SyncStatusChanged(isSyncing));
     });
+
+    on<RefreshTasks>(_onRefreshTasks);
+    on<SearchTasks>(_onSearchTasks);
+  }
+
+  Future<void> _onSearchTasks(
+    SearchTasks event,
+    Emitter<TaskState> emit,
+  ) async {
+    if (state is TaskLoaded) {
+      final currentState = state as TaskLoaded;
+      emit(
+        TaskLoaded(
+          currentState.tasks,
+          isSyncing: currentState.isSyncing,
+          filterQuery: event.query,
+        ),
+      );
+    }
+  }
+
+  Future<void> _onRefreshTasks(
+    RefreshTasks event,
+    Emitter<TaskState> emit,
+  ) async {
+    await repository.syncTasks();
+    add(LoadTasks());
+    event.completer.complete();
   }
 
   @override
@@ -34,8 +62,14 @@ class TaskBloc extends Bloc<TaskEvent, TaskState> {
     Emitter<TaskState> emit,
   ) async {
     if (state is TaskLoaded) {
-      final currentTasks = (state as TaskLoaded).tasks;
-      emit(TaskLoaded(currentTasks, isSyncing: event.isSyncing));
+      final currentState = state as TaskLoaded;
+      emit(
+        TaskLoaded(
+          currentState.tasks,
+          isSyncing: event.isSyncing,
+          filterQuery: currentState.filterQuery,
+        ),
+      );
 
       if (!event.isSyncing) {
         add(LoadTasks());
@@ -56,8 +90,11 @@ class TaskBloc extends Bloc<TaskEvent, TaskState> {
       final isSyncing = state is TaskLoaded
           ? (state as TaskLoaded).isSyncing
           : false;
+      final filterQuery = state is TaskLoaded
+          ? (state as TaskLoaded).filterQuery
+          : '';
 
-      emit(TaskLoaded(tasks, isSyncing: isSyncing));
+      emit(TaskLoaded(tasks, isSyncing: isSyncing, filterQuery: filterQuery));
 
       if (isInitialLoad) {
         repository.syncTasks().then((_) {

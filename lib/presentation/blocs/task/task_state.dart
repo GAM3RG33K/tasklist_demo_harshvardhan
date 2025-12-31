@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:equatable/equatable.dart';
 import 'package:tasklist_demo_harshvardhan/domain/entities/task.dart';
 
@@ -42,6 +43,22 @@ class SyncStatusChanged extends TaskEvent {
   List<Object> get props => [isSyncing];
 }
 
+class RefreshTasks extends TaskEvent {
+  final Completer<void> completer;
+  const RefreshTasks(this.completer);
+
+  @override
+  List<Object> get props => [completer];
+}
+
+class SearchTasks extends TaskEvent {
+  final String query;
+  const SearchTasks(this.query);
+
+  @override
+  List<Object> get props => [query];
+}
+
 abstract class TaskState extends Equatable {
   const TaskState();
 
@@ -56,10 +73,22 @@ class TaskLoading extends TaskState {}
 class TaskLoaded extends TaskState {
   final List<Task> tasks;
   final bool isSyncing;
-  const TaskLoaded(this.tasks, {this.isSyncing = false});
+  final String filterQuery;
+
+  const TaskLoaded(this.tasks, {this.isSyncing = false, this.filterQuery = ''});
+
+  List<Task> get filteredTasks {
+    if (filterQuery.isEmpty) return tasks;
+    return tasks
+        .where(
+          (task) =>
+              task.title.toLowerCase().contains(filterQuery.toLowerCase()),
+        )
+        .toList();
+  }
 
   @override
-  List<Object> get props => [tasks, isSyncing];
+  List<Object> get props => [tasks, isSyncing, filterQuery];
 }
 
 class TaskError extends TaskState {
