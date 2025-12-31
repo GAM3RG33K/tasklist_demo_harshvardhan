@@ -5,7 +5,10 @@ import 'package:tasklist_demo_harshvardhan/core/theme/app_theme.dart';
 import 'package:tasklist_demo_harshvardhan/injection_container.dart';
 import 'package:tasklist_demo_harshvardhan/presentation/blocs/task/task_bloc.dart';
 import 'package:tasklist_demo_harshvardhan/presentation/blocs/task/task_state.dart';
+import 'package:tasklist_demo_harshvardhan/presentation/blocs/auth/auth_bloc.dart';
+import 'package:tasklist_demo_harshvardhan/presentation/blocs/auth/auth_state.dart';
 import 'package:tasklist_demo_harshvardhan/presentation/screens/home_screen.dart';
+import 'package:tasklist_demo_harshvardhan/presentation/screens/login_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -39,15 +42,25 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (context) => getIt<TaskBloc>()..add(LoadTasks()),
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider(create: (context) => getIt<TaskBloc>()..add(LoadTasks())),
+        BlocProvider(create: (context) => getIt<AuthBloc>()),
+      ],
       child: MaterialApp(
         title: 'Task Manager',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.lightTheme,
         darkTheme: AppTheme.darkTheme,
         themeMode: ThemeMode.system,
-        home: const HomeScreen(),
+        home: BlocBuilder<AuthBloc, AuthState>(
+          builder: (context, state) {
+            if (state is Authenticated) {
+              return const HomeScreen();
+            }
+            return const LoginScreen();
+          },
+        ),
       ),
     );
   }

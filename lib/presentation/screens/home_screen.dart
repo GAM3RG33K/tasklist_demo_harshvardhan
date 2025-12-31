@@ -5,6 +5,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:tasklist_demo_harshvardhan/domain/entities/task.dart';
 import 'package:tasklist_demo_harshvardhan/presentation/blocs/task/task_bloc.dart';
 import 'package:tasklist_demo_harshvardhan/presentation/blocs/task/task_state.dart';
+import 'package:tasklist_demo_harshvardhan/presentation/blocs/auth/auth_bloc.dart';
+import 'package:tasklist_demo_harshvardhan/presentation/blocs/auth/auth_state.dart';
 import 'package:tasklist_demo_harshvardhan/presentation/widgets/add_task_dialog.dart';
 import 'package:tasklist_demo_harshvardhan/presentation/widgets/task_card.dart';
 
@@ -113,6 +115,14 @@ class HomeScreen extends StatelessWidget {
                     ],
                   ),
                   centerTitle: false,
+                  actions: [
+                    IconButton(
+                      icon: const Icon(Icons.logout),
+                      onPressed: () {
+                        context.read<AuthBloc>().add(LogoutRequested());
+                      },
+                    ),
+                  ],
                 );
               },
             ),

@@ -21,6 +21,7 @@ import 'data/datasources/task_remote_data_source.dart' as _i447;
 import 'data/models/task_model.dart' as _i218;
 import 'data/repositories/task_repository_impl.dart' as _i221;
 import 'domain/repository_interfaces/task_repository.dart' as _i481;
+import 'presentation/blocs/auth/auth_bloc.dart' as _i34;
 import 'presentation/blocs/task/task_bloc.dart' as _i801;
 
 extension GetItInjectableX on _i174.GetIt {
@@ -35,6 +36,7 @@ extension GetItInjectableX on _i174.GetIt {
       environmentFilter,
     );
     final registerModule = _$RegisterModule();
+    gh.factory<_i34.AuthBloc>(() => _i34.AuthBloc());
     gh.lazySingleton<_i361.Dio>(() => registerModule.dio);
     gh.lazySingleton<_i973.InternetConnectionChecker>(
         () => registerModule.internetConnectionChecker);
